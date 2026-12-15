@@ -23,7 +23,13 @@ Reel weights are 30/25/20/15/10 respectively. Every reel is drawn independently,
 
 ## WebGL build and run
 
-**Status: the compiled WebGL build is not in this repository.** The machine used to author the project did not have Unity or its WebGL Build Support installed, so a valid Unity WebGL export could not be generated or verified. `Build/WebGL` contains only a placeholder file until an actual export is made.
+**Status: the compiled Unity WebGL build is not in this repository.** The machine used to author the project did not have Unity or its WebGL Build Support installed, so a valid Unity WebGL export could not be generated or verified. `Build/WebGL` contains only a placeholder file until an actual export is made.
+
+A playable HTML5 recreation of the same game (same rules, weights, payouts, and staggered reel animation) is deployed here:
+
+🔗 **https://yadavsourabhgh.github.io/unity-slot-machine/**
+
+To generate the official Unity WebGL export, install WebGL Build Support in Unity Hub, open the project, and run **Lucky Reels → Build WebGL**, then commit the generated `Build/WebGL/` folder.
 
 To produce the requested build:
 
