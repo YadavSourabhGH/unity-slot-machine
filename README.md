@@ -4,6 +4,8 @@ A small three-reel slot-machine demo made with Unity 2022.3 LTS. Match **all thr
 
 ## Play
 
+![Lucky Reels screenshot](docs/screenshot.png)
+
 1. Open this folder as a Unity project in **Unity 2022.3.50f1** (another 2022.3 LTS patch should also work).
 2. Open `Assets/Scenes/Main.unity` and press **Play**.
 3. Press **SPIN** to wager 10 demo credits. Reels stop one after another and the result is shown after the final reel lands.
