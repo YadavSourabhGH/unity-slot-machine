@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+#if UNITY_WEBGL && !UNITY_EDITOR
+using System.Runtime.InteropServices;
+#endif
 
 namespace LuckyReels
 {
@@ -38,9 +41,14 @@ namespace LuckyReels
     // Cryptographic randomness is not required for a demo, but makes outcomes unpredictable.
     public sealed class CryptoRandomSource : IRandomSource, IDisposable
     {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [DllImport("__Internal")]
+        private static extern int LuckyReelsRandom32();
+#else
         private readonly System.Security.Cryptography.RandomNumberGenerator generator =
             System.Security.Cryptography.RandomNumberGenerator.Create();
         private readonly byte[] bytes = new byte[4];
+#endif
 
         public int Next(int exclusiveMaximum)
         {
@@ -52,8 +60,12 @@ namespace LuckyReels
             uint sample;
             do
             {
+#if UNITY_WEBGL && !UNITY_EDITOR
+                sample = unchecked((uint)LuckyReelsRandom32());
+#else
                 generator.GetBytes(bytes);
                 sample = BitConverter.ToUInt32(bytes, 0);
+#endif
             } while ((ulong)sample >= limit);
 
             return (int)(sample % (uint)exclusiveMaximum);
@@ -61,7 +73,9 @@ namespace LuckyReels
 
         public void Dispose()
         {
+#if !UNITY_WEBGL || UNITY_EDITOR
             generator.Dispose();
+#endif
         }
     }
 
