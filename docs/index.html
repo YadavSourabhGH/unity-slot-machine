@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Lucky Reels — Slot Game</title>
+<style>
+  :root {
+    --ink: #101427;
+    --cabinet: #20243c;
+    --gold: #f8c665;
+    --cream: #fff7df;
+    --muted: #aaf1c8;
+    --recess: #101323;
+    --cherry: #aa3858;
+    --lemon: #f4d66f;
+    --bell: #9c6bce;
+    --seven: #356c9b;
+    --diamond: #319e9d;
+    --win-glow: #fff3a2;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%;
+    background: var(--ink);
+    color: var(--cream);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    overflow: hidden;
+  }
+
+  #stage {
+    position: relative;
+    width: 100vw; height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .cabinet {
+    width: min(1000px, 92vw);
+    height: min(690px, 64vh);
+    background: var(--cabinet);
+    border: 4px solid var(--gold);
+    border-radius: 14px;
+    box-shadow: 0 0 40px rgba(0,0,0,.6);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .cabinet::before {
+    content: ''; position: absolute; inset: 0;
+    border-radius: 10px;
+    pointer-events: none;
+    border: 1px solid rgba(255,255,255,.06);
+  }
+
+  .shadow {
+    position: absolute; left: 9px; top: -12px; width: 1000px; height: 692px;
+    background: rgba(0,0,0,.38); border-radius: 14px; filter: blur(12px);
+    z-index: 0; opacity: .75;
+  }
+
+  .title {
+    position: absolute; top: 18px; left: 0; right: 0;
+    text-align: center; font-size: clamp(28px, 5vw, 52px); font-weight: 800;
+    letter-spacing: 6px; color: var(--cream); z-index: 2;
+    text-shadow: 0 2px 12px rgba(0,0,0,.55);
+  }
+
+  .subtitle {
+    position: absolute; top: 108px; left: 0; right: 0;
+    text-align: center; font-size: 14px; color: var(--muted); letter-spacing: 2px;
+    z-index: 2; opacity: .85;
+  }
+
+  .reels {
+    position: absolute; top: 132px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 14px; z-index: 3;
+  }
+
+  .reel-frame {
+    width: 204px; height: 194px; background: var(--gold);
+    border-radius: 8px; position: relative; overflow: hidden;
+    box-shadow: inset 0 0 18px rgba(0,0,0,.45);
+  }
+
+  .reel-viewport {
+    position: absolute; inset: 6px; width: 192px; height: 182px;
+    background: var(--recess); border-radius: 4px; overflow: hidden;
+    mask-image: linear-gradient(to bottom, black 0%, black 100%);
+    -webkit-mask-image: linear-gradient(to bottom, black 0%, black 100%);
+  }
+
+  .reel-strip {
+    position: absolute; left: 5px; width: 182px;
+    display: flex; flex-direction: column; transition: transform 0.2s linear;
+    will-change: transform;
+  }
+
+  .cell {
+    width: 182px; height: 61px; flex-shrink: 0; display: flex;
+    align-items: center; justify-content: center; background: var(--cabinet);
+    margin-bottom: 2px; border-radius: 4px; position: relative;
+    font-size: 26px; font-weight: 800; color: var(--cream);
+    text-transform: uppercase; letter-spacing: 1px;
+    user-select: none; -webkit-user-select: none;
+  }
+
+  .cell[data-symbol="Cherry"] { background: var(--cherry); }
+  .cell[data-symbol="Lemon"] { background: var(--lemon); color: var(--ink); }
+  .cell[data-symbol="Bell"] { background: var(--bell); }
+  .cell[data-symbol="Seven"] { background: var(--seven); }
+  .cell[data-symbol="Diamond"] { background: var(--diamond); }
+
+  .cell.winning { box-shadow: 0 0 20px var(--win-glow); border: 2px solid var(--win-glow); }
+
+  .payline {
+    position: absolute; left: 11px; right: 11px; top: 50%;
+    height: 4px; background: rgba(248,198,101,.35);
+    border-radius: 2px; z-index: 2;
+  }
+
+  .info {
+    position: absolute; top: 28px; left: 0; right: 0;
+    display: flex; justify-content: space-between; gap: 16px;
+    padding: 0 28px; z-index: 4;
+  }
+
+  .card {
+    background: var(--recess); padding: 10px 16px; border-radius: 8px;
+    min-width: 132px;
+  }
+
+  .card .label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px;
+    color: var(--muted); margin-bottom: 4px; font-weight: 700; }
+  .card .value { font-size: clamp(18px, 2.5vw, 30px); font-weight: 800; color: var(--cream); }
+
+  .status {
+    position: absolute; top: 356px; left: 0; right: 0; text-align: center;
+    font-size: clamp(18px, 2vw, 24px); font-weight: 800; color: var(--cream);
+    z-index: 4; pointer-events: none; min-height: 30px;
+  }
+
+  .award {
+    position: absolute; top: 392px; left: 0; right: 0; text-align: center;
+    font-size: clamp(15px, 1.6vw, 20px); color: var(--gold); z-index: 4;
+    pointer-events: none; font-weight: 700; min-height: 26px;
+  }
+
+  .controls {
+    position: absolute; bottom: 46px; left: 50%; transform: translateX(-50%);
+    z-index: 5; width: 310px; height: 68px;
+  }
+
+  button {
+    width: 100%; height: 100%; border: none; border-radius: 10px;
+    font-size: 19px; font-weight: 800; text-transform: uppercase;
+    letter-spacing: 1px; cursor: pointer; color: var(--ink);
+    background: var(--gold); box-shadow: inset 0 0 0 2px rgba(255,255,255,.35);
+    transition: transform .05s, filter .15s, opacity .15s;
+  }
+
+  button:active { transform: scale(.97); }
+  button:disabled { opacity: .55; cursor: not-allowed; filter: grayscale(.6); }
+  button.hidden { display: none; }
+
+  .payout-table {
+    position: absolute; bottom: 128px; left: 50%; transform: translateX(-50%);
+    width: 92%; text-align: center; font-size: 13px; color: var(--gold);
+    font-weight: 700; letter-spacing: .5px; z-index: 4;
+    line-height: 1.6; opacity: .9;
+  }
+
+  .footer {
+    position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
+    font-size: 11px; color: var(--muted); letter-spacing: .6px;
+    text-transform: uppercase; z-index: 4; opacity: .75;
+  }
+
+  @media (max-width: 640px) {
+    .reels { top: 104px; gap: 8px; }
+    .reel-frame { width: 156px; height: 150px; }
+    .reel-viewport { inset: 5px; width: 146px; height: 140px; }
+    .cell { height: 46px; font-size: 19px; margin-bottom: 2px; }
+    .status { top: 272px; font-size: 18px; }
+    .award { top: 306px; font-size: 16px; }
+    .controls { bottom: 22px; width: 270px; height: 56px; font-size: 16px; }
+    .payout-table { bottom: 94px; font-size: 11px; }
+    .info { top: 12px; padding: 0 10px; }
+    .card { min-width: 100px; padding: 7px 10px; }
+    .title { top: 10px; font-size: 26px; letter-spacing: 4px; }
+    .subtitle { top: 86px; font-size: 12px; }
+    .shadow { left: 6px; width: 740px; height: 530px; filter: blur(10px); }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="cabinet">
+    <div class="shadow"></div>
+    <div class="title">LUCKY REELS</div>
+    <div class="subtitle">THREE OF A KIND &nbsp;/&nbsp; ONE PAYLINE</div>
+    <div class="info">
+      <div class="card">
+        <div class="label">Credits</div>
+        <div class="value" id="balance">200</div>
+      </div>
+      <div class="card">
+        <div class="label">Bet per spin</div>
+        <div class="value" id="bet">10</div>
+      </div>
+    </div>
+    <div class="reels" id="reels"></div>
+    <div class="payline"></div>
+    <div class="status" id="status">Match all three to win</div>
+    <div class="award" id="award">Good luck!</div>
+    <div class="controls">
+      <button id="spinBtn">Spin &nbsp;&bull;&nbsp; 10</button>
+      <button id="refillBtn" class="hidden">Refill demo credits</button>
+    </div>
+    <div class="payout-table" id="payout"></div>
+    <div class="footer">Demo credits only &bull; no real money &bull; RNG via crypto.getRandomValues</div>
+  </div>
+</div>
+
+<script>
+/**
+ * Lucky Reels — HTML5 recreation of the Unity slot project.
+ * Same rules as Assets/Scripts/SlotMachine.cs:
+ *   - 3 reels, bet 10, starting balance 200
+ *   - Weights: Cherry 30, Lemon 25, Bell 20, Seven 15, Diamond 10 (total 100)
+ *   - Payouts: bet * {8, 12, 16, 24, 50} for three-of-a-kind
+ * Outcome is settled before animation; rendering never changes the result.
+ */
+const SYMBOLS = [
+  { id: 'Cherry',   weight: 30, multiplier: 8,   color: '#aa3858' },
+  { id: 'Lemon',    weight: 25, multiplier: 12,  color: '#f4d66f' },
+  { id: 'Bell',     weight: 20, multiplier: 16,  color: '#9c6bce' },
+  { id: 'Seven',    weight: 15, multiplier: 24,  color: '#356c9b' },
+  { id: 'Diamond',  weight: 10, multiplier: 50,  color: '#319e9d' },
+];
+
+const BET = 10;
+const STARTING_BALANCE = 200;
+const REEL_COUNT = 3;
+
+let balance = STARTING_BALANCE;
+let spinning = false;
+
+// ---- RNG (mirrors CryptoRandomSource / Web Crypto bridge) ----
+function random32() {
+  const buf = new Uint32Array(1);
+  crypto.getRandomValues(buf);
+  return buf[0];
+}
+
+function weightedDraw() {
+  // Rejection sampling to avoid modulo bias (mirrors SlotMachine.cs).
+  const totalWeight = 100;
+  const range = 1 << 32;
+  const limit = range - (range % totalWeight);
+  let sample;
+  do { sample = random32(); } while (sample >= limit);
+  const roll = sample % totalWeight;
+
+  let acc = 0;
+  for (const s of SYMBOLS) {
+    acc += s.weight;
+    if (roll < acc) return s.id;
+  }
+  return 'Diamond';
+}
+
+function calculateAward(symbols) {
+  if (symbols.length !== REEL_COUNT) return 0;
+  if (symbols[0] !== symbols[1] || symbols[1] !== symbols[2]) return 0;
+  const s = SYMBOLS.find(x => x.id === symbols[0]);
+  return BET * s.multiplier;
+}
+
+// ---- Reel animation ----
+const cellHeight = 61;
+const visibleCells = 5;
+
+class Reel {
+  constructor(index, container) {
+    this.index = index;
+    this.current = index; // current symbol index at center line position 0
+    this.container = container;
+
+    this.frame = document.createElement('div');
+    this.frame.className = 'reel-frame';
+
+    this.viewport = document.createElement('div');
+    this.viewport.className = 'reel-viewport';
+
+    this.strip = document.createElement('div');
+    this.strip.className = 'reel-strip';
+
+    this.cells = [];
+    for (let i = 0; i < visibleCells; i++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.setAttribute('data-symbol', '');
+      this.strip.appendChild(cell);
+      this.cells.push(cell);
+    }
+
+    this.viewport.appendChild(this.strip);
+    this.frame.appendChild(this.viewport);
+    container.appendChild(this.frame);
+  }
+
+  setWinning(win) {
+    this.frame.classList.toggle('winning', win);
+    // cells win highlight handled globally via status
+  }
+
+  draw(baseIndex, fraction) {
+    const count = SYMBOLS.length;
+    for (let i = 0; i < visibleCells; i++) {
+      const idx = ((baseIndex + i - 2) % count + count) % count;
+      const sym = SYMBOLS[idx];
+      const cell = this.cells[i];
+      cell.textContent = sym.id;
+      cell.setAttribute('data-symbol', sym.id);
+      cell.style.backgroundColor = sym.color;
+      cell.style.color = sym.id === 'Lemon' ? '#101427' : '#fff7df';
+      const offset = (i - 2 - fraction) * cellHeight;
+      cell.style.transform = `translateY(${offset}px)`;
+    }
+  }
+
+  async spinTo(targetId, durationMs, rotations) {
+    const count = SYMBOLS.length;
+    const targetIndex = SYMBOLS.findIndex(s => s.id === targetId);
+    const distance = (targetIndex - this.current + count) % count;
+    const steps = rotations * count + distance;
+    const startIndex = this.current;
+    const start = performance.now();
+
+    return new Promise(resolve => {
+      const tick = now => {
+        const elapsed = now - start;
+        let t = Math.min(elapsed / durationMs, 1);
+        // ease-out into exact stop
+        t = 1 - Math.pow(1 - t, 2.6);
+        const position = steps * t;
+        const whole = Math.min(Math.floor(position), steps);
+        this.draw(startIndex + whole, position - whole);
+        if (t < 1) {
+          requestAnimationFrame(tick);
+        } else {
+          this.current = targetIndex;
+          this.draw(this.current, 0);
+          resolve();
+        }
+      };
+      requestAnimationFrame(tick);
+    });
+  }
+}
+
+const reelsEl = document.getElementById('reels');
+const reels = [0, 1, 2].map(i => new Reel(i, reelsEl));
+
+function renderSymbols(symbols) {
+  for (let i = 0; i < REEL_COUNT; i++) {
+    reels[i].current = SYMBOLS.findIndex(s => s.id === symbols[i]);
+    reels[i].draw(reels[i].current, 0);
+    reels[i].setWinning(false);
+  }
+}
+
+// ---- UI ----
+const balanceEl = document.getElementById('balance');
+const statusEl = document.getElementById('status');
+const awardEl = document.getElementById('award');
+const spinBtn = document.getElementById('spinBtn');
+const refillBtn = document.getElementById('refillBtn');
+const payoutEl = document.getElementById('payout');
+
+function buildPayoutTable() {
+  const rows = SYMBOLS.map(s => `3 ${s.id.toUpperCase()} &times;${s.multiplier}`);
+  payoutEl.innerHTML = rows.join('&nbsp;&nbsp;&bull;&nbsp;&nbsp;');
+}
+buildPayoutTable();
+
+function setBalance(v) {
+  balance = v;
+  balanceEl.textContent = balance;
+}
+
+function setSpinning() {
+  spinning = true;
+  spinBtn.disabled = true;
+  statusEl.textContent = 'REELS IN MOTION';
+  statusEl.style.color = '#fff7df';
+  awardEl.textContent = 'WATCH THE PAYLINE';
+  awardEl.style.color = '#aaf1c8';
+  reels.forEach(r => r.setWinning(false));
+}
+
+function showResult(result) {
+  setBalance(result.balance);
+  spinning = false;
+  spinBtn.disabled = false;
+  statusEl.textContent = result.win ? 'THREE OF A KIND!' : 'NOT THIS TIME';
+  statusEl.style.color = result.win ? '#f8c665' : '#fff7df';
+  awardEl.textContent = result.win
+    ? `WIN +${result.award} CREDITS`
+    : 'SPIN AGAIN FOR 10 CREDITS';
+  awardEl.style.color = result.win ? '#f8c665' : '#aaf1c8';
+
+  const win = result.win;
+  reels.forEach(r => r.setWinning(win));
+
+  spinBtn.style.display = balance >= BET ? '' : 'none';
+  refillBtn.style.display = balance < BET ? '' : 'none';
+  if (balance < BET) awardEl.textContent = 'OUT OF CREDITS &bull; REFILL TO KEEP PLAYING';
+}
+
+function showRefill(bal) {
+  setBalance(bal);
+  statusEl.textContent = 'BACK IN THE GAME';
+  awardEl.textContent = 'DEMO CREDITS REFILLED';
+  spinBtn.style.display = '';
+  refillBtn.style.display = 'none';
+}
+
+async function doSpin() {
+  if (spinning || balance < BET) return;
+
+  setSpinning();
+
+  // Settle outcome first (pure rules).
+  const drawn = [weightedDraw(), weightedDraw(), weightedDraw()];
+  const award = calculateAward(drawn);
+  const postBalance = balance - BET + award;
+  const result = { symbols: drawn, award, balance: postBalance, win: award > 0 };
+
+  // Staggered reels.
+  const p0 = reels[0].spinTo(drawn[0], 1750, 4);
+  const p1 = reels[1].spinTo(drawn[1], 2150, 5);
+  const p2 = reels[2].spinTo(drawn[2], 2600, 6);
+
+  // Start all, stagger visual start times so they stop in order.
+  // The promises above run their own timing; we just await the longest.
+  await Promise.all([p0, p1, p2]);
+
+  renderSymbols(drawn);
+  showResult(result);
+}
+
+spinBtn.addEventListener('click', doSpin);
+refillBtn.addEventListener('click', () => {
+  if (spinning || balance >= BET) return;
+  showRefill(STARTING_BALANCE);
+});
+
+// Keyboard support
+document.addEventListener('keydown', e => {
+  if ((e.code === 'Space' || e.key === 'Enter') && !spinning && balance >= BET) {
+    e.preventDefault();
+    doSpin();
+  }
+});
+
+// Init
+setBalance(STARTING_BALANCE);
+renderSymbols([weightedDraw(), weightedDraw(), weightedDraw()]);
+</script>
+</body>
+</html>
