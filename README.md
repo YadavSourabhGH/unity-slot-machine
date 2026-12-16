@@ -10,6 +10,16 @@ gameplay tests are implemented. **The Unity player has not been compiled or depl
 This environment has no Unity Editor. Unity runtime behavior and browser performance
 must be verified after the first build; the performance numbers below are targets.
 
+## See it now (design preview)
+
+`preview/index.html` is a self-contained HTML reproduction of the intended layout, rules,
+and reel motion, using the same artwork and the same 1,000-unit coordinate system as the
+Unity scene. Open that file in a browser to try the game loop immediately.
+
+It is a **design preview, not the submission build**. The Unity project is what gets
+compiled and deployed; the preview exists so the game can be reviewed before the first
+Unity build.
+
 ## Open and play in Unity
 
 1. Install **Unity 6.0 LTS** with **Web Build Support** through Unity Hub.
