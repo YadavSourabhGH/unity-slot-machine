@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10152b">
+<title>Jackpot · running preview</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --ink: #10152b;
+    --paper: #f0f1e8;
+    --muted: #afb9d4;
+    --gold: #ffd16a;
+    --line: #303951;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; min-height: 100svh; background: #0b1020; color: var(--paper);
+    font-family: "Trebuchet MS", Arial, sans-serif;
+    display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 20px 16px 28px;
+  }
+  button { font: inherit; cursor: pointer; border: 0; }
+  button:disabled { cursor: default; opacity: .5; }
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
+
+  .topbar { width: min(100%, 660px); display: flex; justify-content: space-between; align-items: baseline; }
+  .wordmark { display: flex; gap: 10px; align-items: center; font-size: 11px; letter-spacing: .16em; font-weight: bold; }
+  .mark { width: 30px; height: 33px; display: grid; place-items: center; background: var(--gold); color: var(--ink); font: italic bold 27px Georgia, serif; border-radius: 3px; }
+  .tag { font: 10px "Courier New", monospace; letter-spacing: .14em; color: var(--muted); }
+
+  /* The stage is always 1000 × 1000 and scaled as one unit, so every
+     coordinate below matches the Unity layout exactly. */
+  .screen {
+    width: min(94vw, 660px, calc(100svh - 130px));
+    aspect-ratio: 1;
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--ink);
+    box-shadow: 0 24px 70px #0005;
+  }
+  .stage {
+    position: absolute; left: 0; top: 0;
+    width: 1000px; height: 1000px;
+    transform-origin: 0 0;
+    background: var(--ink);
+  }
+
+  .brand { position: absolute; left: 50px; top: 26px; margin: 0; font-size: 22px; font-weight: bold; letter-spacing: .18em; color: var(--gold); }
+  .round { position: absolute; right: 50px; top: 30px; margin: 0; font: 17px "Courier New", monospace; color: var(--muted); }
+  .rule { position: absolute; left: 50px; right: 50px; top: 78px; height: 1px; background: #202744; }
+  .lede { position: absolute; left: 50px; right: 50px; top: 92px; margin: 0; text-align: center; font-size: 24px; }
+
+  .cabinet { position: absolute; left: 177px; top: 148px; width: 645px; height: 624px; }
+  .cabinet img { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+
+  .reel { position: absolute; top: 397px; width: 108px; height: 204px; overflow: hidden; background: #ddf5f5; }
+  .reel.r0 { left: 269px; } .reel.r1 { left: 399px; } .reel.r2 { left: 529px; }
+  .track { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
+  .cell { height: 104px; display: grid; place-items: center; }
+  .cell img { width: 96px; height: 96px; image-rendering: pixelated; }
+
+  .frame { position: absolute; top: 393px; width: 116px; height: 212px; border: 3px solid var(--gold); opacity: 0; transition: opacity .18s; pointer-events: none; }
+  .frame.f0 { left: 265px; } .frame.f1 { left: 395px; } .frame.f2 { left: 525px; }
+  .screen.win .frame { opacity: 1; }
+  .screen.win .cell img { filter: drop-shadow(0 0 7px #ffd16a); }
+
+  .payline { position: absolute; height: 2px; width: 108px; background: #2b2f57; opacity: .2; }
+  .payline.a { left: 269px; } .payline.b { left: 399px; } .payline.c { left: 529px; }
+  .payline.t { top: 447px; } .payline.b2 { top: 551px; }
+  .chev { position: absolute; top: 476px; color: var(--gold); font-size: 34px; line-height: 1; }
+  .chev.l { left: 237px; } .chev.r { left: 641px; }
+
+  .display { position: absolute; left: 251px; top: 726px; width: 400px; height: 46px; background: #222541; display: grid; place-items: center; }
+  .status { margin: 0; font-size: 17px; font-weight: bold; letter-spacing: .04em; color: var(--gold); text-align: center; }
+
+  .bar { position: absolute; left: 100px; top: 791px; width: 800px; height: 98px; background: #202744; }
+  .stat { position: absolute; top: 9px; }
+  .stat span { display: block; font-size: 16px; letter-spacing: .1em; color: var(--muted); }
+  .stat strong { display: block; font-size: 35px; font-weight: bold; margin-top: 5px; }
+  .stat.s1 { left: 25px; } .stat.s2 { left: 255px; } .stat.s3 { left: 405px; }
+  .stat.s3 strong { color: var(--gold); }
+
+  .spin {
+    position: absolute; left: 685px; top: 805px; width: 195px; height: 70px;
+    background: var(--gold); color: var(--ink); font-size: 27px; font-weight: bold; letter-spacing: .1em;
+    transition: transform .08s;
+  }
+  .spin:not(:disabled):active { transform: translateY(2px); }
+
+  .tools { position: absolute; left: 100px; top: 909px; }
+  .tools button {
+    position: absolute; top: 0; height: 52px; background: #202744; color: var(--paper);
+    font-size: 20px; letter-spacing: .02em;
+  }
+  .tools button:hover:not(:disabled), .tools button:focus-visible { background: #2b3454; }
+  #paytable { left: 0; width: 170px; }
+  #reset { left: 180px; width: 150px; }
+  #sound { left: 340px; width: 220px; }
+  #motion { left: 570px; width: 230px; }
+  .hint { position: absolute; left: 100px; top: 972px; width: 800px; margin: 0; text-align: center; font-size: 14px; color: var(--muted); font-family: "Courier New", monospace; letter-spacing: .04em; }
+
+  .modal { position: absolute; inset: 0; background: #050813f2; }
+  .card { position: absolute; left: 165px; top: 180px; width: 670px; height: 640px; background: #202744; border: 1px solid var(--line); padding: 30px 40px; }
+  .card .eyebrow { margin: 0; font-size: 15px; letter-spacing: .14em; color: var(--gold); font-family: "Courier New", monospace; }
+  .card h2 { margin: 10px 0 8px; font: normal 44px/1.1 Georgia, serif; }
+  .card .intro { margin: 0 0 16px; font-size: 19px; color: var(--muted); line-height: 1.4; }
+  .row { display: flex; align-items: center; gap: 14px; height: 62px; border-top: 1px solid #2b3454; }
+  .row img { width: 46px; height: 46px; image-rendering: pixelated; }
+  .row b { font-weight: normal; font-size: 21px; width: 150px; }
+  .row .pay { margin-left: auto; color: var(--gold); font-weight: bold; font-size: 21px; }
+  .card .note { font-size: 16px; color: var(--muted); line-height: 1.45; margin: 16px 0 14px; }
+  .card .close { width: 100%; height: 50px; background: var(--gold); color: var(--ink); font-weight: bold; font-size: 18px; letter-spacing: .06em; }
+
+  .caption { width: min(94vw, 660px); margin: 0; font-size: 11px; line-height: 1.6; color: var(--muted); }
+  .caption strong { color: var(--paper); font-weight: normal; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="wordmark"><span class="mark" aria-hidden="true">7</span> POCKET ARCADE</div>
+    <span class="tag">JACKPOT / VOL. 01</span>
+  </div>
+
+  <main class="screen" id="screen">
+    <div class="stage" id="stage">
+      <p class="brand">POCKET ARCADE</p>
+      <p class="round" id="round">READY TO PLAY</p>
+      <div class="rule"></div>
+      <p class="lede">Three of a kind. One winning line.</p>
+
+      <div class="cabinet">
+        <img src="assets/cabinet.png" alt="" width="645" height="624">
+      </div>
+
+      <div class="reel r0"><div class="track"></div></div>
+      <div class="reel r1"><div class="track"></div></div>
+      <div class="reel r2"><div class="track"></div></div>
+
+      <div class="payline t a"></div><div class="payline t b"></div><div class="payline t c"></div>
+      <div class="payline b2 a"></div><div class="payline b2 b"></div><div class="payline b2 c"></div>
+
+      <div class="frame f0"></div><div class="frame f1"></div><div class="frame f2"></div>
+      <span class="chev l" aria-hidden="true">›</span><span class="chev r" aria-hidden="true">‹</span>
+
+      <div class="display"><p class="status" id="status">YOUR NEXT LITTLE LUCKY BREAK</p></div>
+
+      <div class="bar">
+        <div class="stat s1"><span>CREDITS</span><strong id="credits">1,000</strong></div>
+        <div class="stat s2"><span>BET</span><strong>10</strong></div>
+        <div class="stat s3"><span>LAST WIN</span><strong id="lastwin">—</strong></div>
+      </div>
+
+      <button class="spin" id="spin" type="button">SPIN</button>
+
+      <div class="tools">
+        <button id="paytable" type="button">PAYOUTS</button>
+        <button id="reset" type="button">RESET</button>
+        <button id="sound" type="button">SOUND OFF</button>
+        <button id="motion" type="button">MOTION ON</button>
+      </div>
+      <p class="hint">SPACE TO SPIN · VIRTUAL CREDITS ONLY</p>
+
+      <div class="modal" id="modal" hidden>
+        <div class="card" role="dialog" aria-modal="true" aria-labelledby="pt-title">
+          <p class="eyebrow">THE WINNING COMBINATIONS</p>
+          <h2 id="pt-title">Match all three.</h2>
+          <p class="intro">Only the center line counts. Every symbol is equally likely.</p>
+          <div id="pt-rows"></div>
+          <p class="note">Each spin costs 10 credits. Payouts include the stake. Two matches do not win.</p>
+          <button class="close" id="close" type="button">BACK TO GAME</button>
+        </div>
+      </div>
+    </div>
+    <p class="sr" id="live" role="status" aria-live="polite"></p>
+  </main>
+
+  <p class="caption"><strong>Design preview.</strong> This HTML page reproduces the planned Unity layout, rules, and reel motion so the game can be seen now. The Unity project in this folder is the actual deliverable and still needs Unity 6 with Web Build Support to compile.</p>
+
+<script>
+(() => {
+  const SYMBOLS = [
+    { name: "Seven", src: "assets/seven.png", mult: 25 },
+    { name: "Cherries", src: "assets/cherries.png", mult: 5 },
+    { name: "Bell", src: "assets/bell.png", mult: 10 },
+    { name: "Bar", src: "assets/bar.png", mult: 15 },
+  ];
+  const BET = 10, START = 1000, CELLS = 32, CELL = 104, REST = 50;
+
+  const $ = id => document.getElementById(id);
+  const screen = $("screen"), stage = $("stage"), statusEl = $("status");
+  const creditsEl = $("credits"), lastWinEl = $("lastwin"), roundEl = $("round");
+  const spinBtn = $("spin"), live = $("live"), modal = $("modal");
+
+  let credits = START, spins = 0, spins_won = 0, spinning = false, soundOn = false;
+  let wins = null;
+  let reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let audio = null;
+
+  // One fixed design space, scaled to whatever width the screen gets.
+  function fit() {
+    stage.style.transform = "scale(" + (screen.clientWidth / 1000) + ")";
+  }
+  new ResizeObserver(fit).observe(screen);
+  fit();
+
+  class Reel {
+    constructor(index, element) {
+      this.index = index;
+      this.track = element.querySelector(".track");
+      this.cells = [];
+      for (let i = 0; i < CELLS; i++) {
+        const cell = document.createElement("div");
+        cell.className = "cell";
+        const img = document.createElement("img");
+        img.alt = ""; img.width = 96; img.height = 96; img.draggable = false;
+        cell.appendChild(img);
+        this.track.appendChild(cell);
+        this.cells.push({ img, key: "" });
+      }
+      this.finalCell = 0;
+      this.finalSymbol = index % SYMBOLS.length;
+      this.initial = this.finalSymbol;
+      this.paintAll();
+      this.render(0);
+    }
+    pattern(cell) {
+      if (cell === this.finalCell) return this.finalSymbol;
+      if (cell === 0) return this.initial;
+      return (cell + this.index) % SYMBOLS.length;
+    }
+    paintAll() {
+      this.cells.forEach((slot, cell) => {
+        const src = SYMBOLS[this.pattern(cell)].src;
+        if (slot.key !== src) { slot.key = src; slot.img.src = src; }
+      });
+    }
+    render(travel) {
+      this.track.style.transform = "translateY(" + (REST - travel).toFixed(2) + "px)";
+    }
+    reset(symbol) {
+      this.finalSymbol = this.initial = symbol;
+      this.finalCell = 0;
+      this.paintAll();
+      this.render(0);
+    }
+    spinTo(symbol, duration) {
+      return new Promise(resolve => {
+        this.finalCell = reduced ? 1 : 22 + this.index * 3;
+        this.finalSymbol = symbol;
+        this.paintAll();
+
+        if (reduced) {
+          this.render(this.finalCell * CELL);
+          setTimeout(() => { this.initial = symbol; resolve(); }, 200 + this.index * 120);
+          return;
+        }
+        const start = performance.now();
+        const frame = now => {
+          const t = Math.min(1, (now - start) / duration);
+          this.render(ease(t) * this.finalCell * CELL);
+          if (t < 1) requestAnimationFrame(frame);
+          else { this.render(this.finalCell * CELL); this.initial = symbol; resolve(); }
+        };
+        requestAnimationFrame(frame);
+      });
+    }
+  }
+
+  // Integral of an accelerate → cruise → brake velocity curve, normalized to 1.
+  function ease(t) {
+    const a = 0.12, b = 0.5;
+    let d;
+    if (t < a) d = t * t / (2 * a);
+    else if (t < b) d = a * 0.5 + t - a;
+    else {
+      const u = (t - b) / (1 - b);
+      d = a * 0.5 + b - a + (1 - b) * (u - u * u + u * u * u / 3);
+    }
+    return d / (a * 0.5 + (b - a) + (1 - b) / 3);
+  }
+
+  const reels = [...document.querySelectorAll(".reel")].map((el, i) => new Reel(i, el));
+  reels.forEach((reel, i) => reel.reset(i % SYMBOLS.length));
+
+  function refresh() {
+    creditsEl.textContent = credits.toLocaleString("en-US");
+    lastWinEl.textContent = wins ? "+" + wins.toLocaleString("en-US") : "—";
+    spinBtn.disabled = spinning || credits < BET;
+    spinBtn.textContent = spinning ? "SPINNING" : "SPIN";
+    roundEl.textContent = spins === 0 ? "READY TO PLAY" : "SPINS PLAYED  /  " + String(spins).padStart(2, "0");
+  }
+
+  function setStatus(text, winner) {
+    statusEl.textContent = text;
+    statusEl.style.color = winner ? "var(--gold)" : "var(--paper)";
+    screen.classList.toggle("win", Boolean(winner));
+  }
+
+  async function spin() {
+    if (spinning || credits < BET) return;
+    spinning = true;
+    wins = null;
+    credits -= BET;
+    screen.classList.remove("win");
+    setStatus("A LITTLE SUSPENSE…");
+    refresh();
+    tone(330, 0.08, 0.14);
+
+    const targets = [0, 0, 0].map(() => Math.floor(Math.random() * SYMBOLS.length));
+    await Promise.all(reels.map((reel, i) =>
+      reel.spinTo(targets[i], 2000 + i * 250).then(() => tone(660, 0.06, 0.1))));
+
+    const match = targets[0] === targets[1] && targets[1] === targets[2];
+    wins = match ? SYMBOLS[targets[0]].mult * BET : 0;
+    credits += wins;
+    spins++;
+    if (match) spins_won++;
+    spinning = false;
+
+    if (match) {
+      setStatus("THREE OF A KIND!  +" + wins + " CREDITS", true);
+      tone(880, 0.3, 0.2);
+    } else {
+      setStatus(credits >= BET ? "NO MATCH. GIVE IT ANOTHER SPIN." : "OUT OF CREDITS. RESET TO PLAY AGAIN.");
+    }
+    live.textContent = (match ? "You won " + wins + " credits. " : "No match. ") + credits + " credits remaining.";
+    refresh();
+  }
+
+  function reset() {
+    if (spinning) return;
+    credits = START; wins = null; spins = 0; spins_won = 0;
+    reels.forEach((reel, i) => reel.reset(i % SYMBOLS.length));
+    setStatus("FRESH CREDITS. FRESH START.");
+    live.textContent = "Game reset. " + START + " credits.";
+    refresh();
+  }
+
+  function tone(frequency, seconds, gain) {
+    if (!soundOn) return;
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audio.createOscillator(), amp = audio.createGain(), now = audio.currentTime;
+      osc.type = "triangle"; osc.frequency.value = frequency;
+      amp.gain.setValueAtTime(gain, now);
+      amp.gain.exponentialRampToValueAtTime(0.0001, now + seconds);
+      osc.connect(amp).connect(audio.destination);
+      osc.start(now); osc.stop(now + seconds);
+    } catch (error) { soundOn = false; }
+  }
+
+  $("pt-rows").innerHTML = SYMBOLS.map(s => `
+    <div class="row">
+      <img src="${s.src}" alt="" width="96" height="96">
+      <b>${s.name}</b>
+      <span class="pay">+${s.mult * BET}</span>
+    </div>`).join("");
+
+  function showModal(open) {
+    modal.hidden = !open;
+    ["paytable", "reset", "sound", "motion", "spin"].forEach(id => { $(id).tabIndex = open ? -1 : 0; });
+    (open ? $("close") : $("spin")).focus();
+  }
+
+  spinBtn.addEventListener("click", spin);
+  $("reset").addEventListener("click", reset);
+  $("paytable").addEventListener("click", () => showModal(true));
+  $("close").addEventListener("click", () => showModal(false));
+  $("sound").addEventListener("click", event => {
+    soundOn = !soundOn;
+    event.currentTarget.textContent = soundOn ? "SOUND ON" : "SOUND OFF";
+    tone(440, 0.12, 0.16);
+  });
+  $("motion").addEventListener("click", event => {
+    if (spinning) return;
+    reduced = !reduced;
+    event.currentTarget.textContent = reduced ? "MOTION OFF" : "MOTION ON";
+  });
+
+  addEventListener("keydown", event => {
+    if (event.code === "Escape" && !modal.hidden) return showModal(false);
+    if (event.code !== "Space" || !modal.hidden) return;
+    if (document.activeElement && document.activeElement.tagName === "BUTTON") return;
+    event.preventDefault();
+    spin();
+  });
+
+  if (reduced) $("motion").textContent = "MOTION OFF";
+  refresh();
+})();
+</script>
+</body>
+</html>

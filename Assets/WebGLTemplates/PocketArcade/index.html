@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#10152b">
+  <meta name="description" content="A little arcade break. Spin three reels, match the center line, and play for virtual credits.">
+  <title>Jackpot · Pocket Arcade</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2310152b'/%3E%3Ctext x='32' y='48' text-anchor='middle' font-size='50' font-family='Georgia' font-weight='bold' fill='%23ffd16a'%3E7%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="wordmark" href="./" aria-label="Pocket Arcade home"><span class="brand-mark" aria-hidden="true">7</span> POCKET ARCADE</a>
+    <span class="edition">JACKPOT / VOL. 01</span>
+    <button id="fullscreen" class="text-button" type="button">Full screen <span aria-hidden="true">↗</span></button>
+  </header>
+  <main>
+    <section class="game-shell" id="game-shell" aria-label="Jackpot slot game">
+      <canvas id="unity-canvas" width="1000" height="1000" tabindex="0" aria-label="Jackpot game. Press Space to spin. Match three center symbols to win. Use the controls below for accessible actions." aria-describedby="game-help"></canvas>
+      <div class="loading-screen" id="loading-screen">
+        <div class="loading-art" aria-hidden="true">7<span>7</span>7</div>
+        <p class="eyebrow">A LITTLE ARCADE BREAK</p>
+        <h1>Feeling lucky?</h1>
+        <p class="loading-description" id="loading-description">Warming up the reels.</p>
+        <progress id="load-progress" max="100" value="0" aria-label="Loading game">0%</progress>
+        <p class="loading-detail"><span id="load-percent">0%</span><span>NO SIGN-UP. JUST SPIN.</span></p>
+        <button id="retry" class="retry-button" type="button" hidden>Try loading again</button>
+      </div>
+    </section>
+    <div class="below-game">
+      <p id="game-help"><span class="live-dot" aria-hidden="true"></span> Three reels. One winning line. <span class="desktop-hint">Press <kbd>space</kbd> to spin.</span></p>
+      <span class="credits-note">Virtual credits. Real little victories.</span>
+    </div>
+    <details class="accessible-controls">
+      <summary>Keyboard & accessible controls</summary>
+      <p>Match all three center symbols. Each spin costs 10 credits. Seven: 250, cherries: 50, bell: 100, bar: 150. Start with 1,000 credits. Reset restores your starting balance.</p>
+      <div class="control-row">
+        <button type="button" data-method="Spin" disabled>Spin · 10 credits</button>
+        <button type="button" data-method="ResetGame" disabled>Reset game</button>
+        <button type="button" data-method="ToggleSound" disabled>Toggle sound</button>
+        <button type="button" data-method="ToggleMotion" disabled>Toggle reel motion</button>
+      </div>
+    </details>
+    <p id="game-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true">Game is loading.</p>
+    <noscript><p class="notice">JavaScript is required to load this Unity game. Enable it and reload this page.</p></noscript>
+  </main>
+  <footer class="site-footer"><span>BUILT FOR THE LOVE OF THE ARCADE.</span><span>UNITY WEB · NO DOWNLOAD REQUIRED</span></footer>
+  <script>
+    const canvas = document.getElementById("unity-canvas");
+    const loadingScreen = document.getElementById("loading-screen");
+    const description = document.getElementById("loading-description");
+    const progress = document.getElementById("load-progress");
+    const percent = document.getElementById("load-percent");
+    const status = document.getElementById("game-status");
+    let game = null;
+    let runtimeReady = false;
+    let loaded = false;
+    let failed = false;
+
+    function finishLoading() {
+      if (!game || !runtimeReady || loaded || failed) return;
+      loaded = true;
+      loadingScreen.hidden = true;
+      document.querySelectorAll("[data-method]").forEach(button => button.disabled = false);
+      document.getElementById("fullscreen").disabled = false;
+    }
+    window.addEventListener("arcade-ready", () => {
+      runtimeReady = true;
+      finishLoading();
+    });
+    document.getElementById("fullscreen").disabled = true;
+    document.getElementById("fullscreen").addEventListener("click", () => {
+      if (game) game.SetFullscreen(1);
+    });
+    document.querySelectorAll("[data-method]").forEach(button => {
+      button.addEventListener("click", () => {
+        if (game) game.SendMessage("Slot Game", button.dataset.method);
+      });
+    });
+    document.getElementById("retry").addEventListener("click", () => location.reload());
+    if (window.matchMedia("(max-width: 640px)").matches) {
+      document.querySelector(".accessible-controls").open = true;
+    }
+    canvas.addEventListener("keydown", event => {
+      if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.code)) event.preventDefault();
+    });
+
+    function fail(message) {
+      failed = true;
+      document.querySelectorAll("[data-method]").forEach(button => button.disabled = true);
+      document.getElementById("fullscreen").disabled = true;
+      description.textContent = message;
+      status.textContent = message;
+      progress.hidden = true;
+      percent.textContent = "LOAD INTERRUPTED";
+      document.getElementById("retry").hidden = false;
+      loadingScreen.hidden = false;
+    }
+
+    if (!window.WebAssembly) {
+      fail("This browser cannot run the game. Try a current version of Chrome, Edge, Firefox, or Safari.");
+    } else {
+      const script = document.createElement("script");
+      script.src = "Build/{{{ LOADER_FILENAME }}}";
+      script.onerror = () => fail("The game files couldn’t load. Check your connection and try again.");
+      script.onload = () => {
+        createUnityInstance(canvas, {
+          dataUrl: "Build/{{{ DATA_FILENAME }}}",
+          frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+          codeUrl: "Build/{{{ CODE_FILENAME }}}",
+          streamingAssetsUrl: "StreamingAssets",
+          companyName: "Pocket Arcade",
+          productName: "Jackpot",
+          productVersion: "1.0.0",
+          // Pixel art benefits little from a 3× backing buffer. Cap GPU work.
+          devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
+          matchWebGLToCanvasSize: true,
+          showBanner: (message, type) => {
+            if (type === "error") {
+              console.error(message);
+              fail("The game couldn’t start. Reload the page or try another browser.");
+            }
+          }
+        }, value => {
+          const number = Math.round(value * 100);
+          progress.value = number;
+          percent.textContent = number + "%";
+          if (number >= 90) description.textContent = "Almost ready. Finding your lucky seat.";
+        }).then(instance => {
+          game = instance;
+          finishLoading();
+        }).catch(error => {
+          console.error(error);
+          fail("The game couldn’t start. Check your connection and try again.");
+        });
+      };
+      document.body.appendChild(script);
+    }
+  </script>
+</body>
+</html>
